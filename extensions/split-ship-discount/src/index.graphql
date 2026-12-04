@@ -1,3 +1,4 @@
+
 query RunInput {
   cart {
     deliveryGroups {
@@ -28,7 +29,8 @@ query RunInput {
       }
     }
   }
-  discountNode {
+  discount {
+    discountClasses
     metafield(namespace: "split-ship", key: "rules") {
       value
     }

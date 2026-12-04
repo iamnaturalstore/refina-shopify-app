@@ -28,9 +28,16 @@ const DEFAULT_CONFIG = {
   catchAll: { threshold: 150 },
 };
 
+
 export function run(input) {
+  // Only apply discounts when the SHIPPING class is enabled.
+  if (!input.discount?.discountClasses?.includes("SHIPPING")) {
+    return { operations: [] };
+  }
+
   let config = DEFAULT_CONFIG;
-  const metafieldValue = input.discountNode?.metafield?.value;
+  const metafieldValue = input.discount?.metafield?.value;
+
   if (metafieldValue) {
     try {
       const parsed = JSON.parse(metafieldValue);
@@ -42,7 +49,7 @@ export function run(input) {
 
   const rules = config.rules ?? [];
   const catchAll = config.catchAll ?? null;
-  const discounts = [];
+  const candidates = [];
 
   for (const group of (input.cart.deliveryGroups ?? [])) {
     let groupSubtotal = 0;
@@ -61,12 +68,26 @@ export function run(input) {
 
     for (const option of (group.deliveryOptions ?? [])) {
       if (/express/i.test(option.title)) continue;
-      discounts.push({
+
+      candidates.push({
         value: { percentage: { value: "100.0" } },
         targets: [{ deliveryOption: { handle: option.handle } }],
       });
     }
   }
 
-  return { discounts };
+  if (candidates.length === 0) {
+    return { operations: [] };
+  }
+
+  return {
+    operations: [
+      {
+        deliveryDiscountsAdd: {
+          candidates,
+          selectionStrategy: "ALL",
+        },
+      },
+    ],
+  };
 }
