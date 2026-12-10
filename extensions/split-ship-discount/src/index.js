@@ -51,9 +51,12 @@ export function run(input) {
   const catchAll = config.catchAll ?? null;
   const candidates = [];
 
-  for (const group of (input.cart.deliveryGroups ?? [])) {
-    let groupSubtotal = 0;
-    let groupVendor = null;
+    for (const group of (input.cart.deliveryGroups ?? [])) {
+      // Free shipping applies to Australian deliveries only.
+      if (group.deliveryAddress?.countryCode !== "AU") continue;
+
+      let groupSubtotal = 0;
+      let groupVendor = null;
 
     for (const line of (group.cartLines ?? [])) {
       groupSubtotal += parseFloat(line.cost.subtotalAmount.amount);

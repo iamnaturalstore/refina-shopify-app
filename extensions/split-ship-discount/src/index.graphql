@@ -1,8 +1,10 @@
-
 query RunInput {
   cart {
-    deliveryGroups {
+     deliveryGroups {
       id
+      deliveryAddress {
+        countryCode
+      }
       deliveryOptions {
         handle
         title
