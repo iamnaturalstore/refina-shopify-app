@@ -14,8 +14,7 @@ dotenv.config({ path: path.join(__dirname, "..", ".env") });
 // Shopify SDK wiring (no env mutation)
 // ─────────────────────────────────────────────────────────────
 import "@shopify/shopify-api/adapters/node";
-import { shopifyApi, LATEST_API_VERSION } from "@shopify/shopify-api";
-import { restResources } from "@shopify/shopify-api/rest/admin/2025-07";
+import { shopifyApi, ApiVersion } from "@shopify/shopify-api";
 
 // 🔁 Firestore-backed session storage (shared across instances)
 import { createFirestoreSessionStorage } from "./lib/session/firestoreSessionStorage.js";
@@ -38,8 +37,7 @@ const shopify = shopifyApi({
   scopes: (process.env.SCOPES || "read_products").split(","),
   hostName, // computed from your HOST/APP_URL, env left intact
   isEmbeddedApp: true,
-  apiVersion: LATEST_API_VERSION,
-  restResources,
+  apiVersion: ApiVersion.October26,
   sessionStorage,
   ...(ADMIN_TOKEN ? { adminApiAccessToken: ADMIN_TOKEN } : {}),
 });
