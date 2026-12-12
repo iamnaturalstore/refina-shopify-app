@@ -3,6 +3,7 @@ import express from "express";
 import crypto from "crypto";
 import shopify from "../shopify.js"; // ✅ needed for purgeOfflineSession
 import { dbAdmin, FieldValue } from "../lib/firestore.js"; // ✅ FieldValue required
+import { invalidateApplicationSession } from "../utils/shopSession.js";
 
 const router = express.Router();
 
@@ -82,7 +83,8 @@ router.post("/app_uninstalled", rawJson, async (req, res) => {
       console.warn(`[Webhook] purgeOfflineSession failed for ${shop}:`, e?.message || e);
     }
 
-    // 3) (Optional) any fast cleanup you want (leave commented if not needed)
+    // 3) Invalidate cached application-only credentials.
+    invalidateApplicationSession(shop);
 
     console.log(`✅ APP_UNINSTALLED handled for ${shop} → plans/${shop}=free/NONE, sessions purged`);
     return res.sendStatus(200);
