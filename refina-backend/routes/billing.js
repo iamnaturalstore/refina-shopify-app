@@ -3,6 +3,7 @@
 
 import express from "express";
 import shopify from "../shopify.js";
+import { getApplicationSession } from "../utils/shopSession.js";
 import { dbAdmin, FieldValue } from "../lib/firestore.js";
 
 const router = express.Router();
@@ -159,16 +160,26 @@ async function ensureOfflineSession(shop) {
 }
 
 async function getAdminClientForShop(_req, res, shop) {
-  // offline-first
+  // Preserve the existing offline installation check.
+  let offline = null;
+
   try {
-    const offline = await ensureOfflineSession(shop);
-    return getGraphqlClient(offline);
+    offline = await ensureOfflineSession(shop);
   } catch {}
-  // online fallback if middleware set it
+
+  // Use application-only credentials for Shopify API access.
+  if (offline?.accessToken) {
+    const applicationSession = await getApplicationSession(shop);
+    return getGraphqlClient(applicationSession);
+  }
+
+  // Preserve the existing online fallback if middleware set it.
   const online = res?.locals?.shopify?.session;
+
   if (online?.shop?.toLowerCase?.() === shop && online?.accessToken) {
     return getGraphqlClient(online);
   }
+
   const err = new Error("reauthorize");
   err.status = 401;
   throw err;
@@ -505,8 +516,10 @@ router.get("/plan", async (req, res) => {
 
     if (wantsFresh) {
       try {
-        const offlineSession = await ensureOfflineSession(shop);
-        const client = getGraphqlClient(offlineSession);
+        await ensureOfflineSession(shop);
+
+        const applicationSession = await getApplicationSession(shop);
+        const client = getGraphqlClient(applicationSession);
         const subs = await readActiveSubscriptions(client);
         const { level, status } = inferPlanFromSubs(subs);
         await writePlanDowngradeOnly(shop, level, status);
@@ -531,8 +544,10 @@ router.get("/plan", async (req, res) => {
 router.get("/activated", async (req, res) => {
   try {
     const { shop } = await resolveShopContext(req, res);
-    const offlineSession = await ensureOfflineSession(shop);
-    const client = getGraphqlClient(offlineSession);
+    await ensureOfflineSession(shop);
+
+    const applicationSession = await getApplicationSession(shop);
+    const client = getGraphqlClient(applicationSession);
 
     const subs = await readActiveSubscriptions(client);
     const { level, status } = inferPlanFromSubs(subs);
@@ -604,8 +619,10 @@ router.get("/activated", async (req, res) => {
 router.get("/status", async (req, res) => {
   try {
     const { shop } = await resolveShopContext(req, res);
-    const offlineSession = await ensureOfflineSession(shop);
-    const client = getGraphqlClient(offlineSession);
+    await ensureOfflineSession(shop);
+
+    const applicationSession = await getApplicationSession(shop);
+    const client = getGraphqlClient(applicationSession);
     const subs = await readActiveSubscriptions(client);
     return res.json({ shop, activeSubscriptions: subs });
   } catch (err) {
@@ -649,8 +666,10 @@ async function getTrialDaysOverrideForShop(shop) {
 router.post("/subscribe", async (req, res) => {
   try {
     const { shop } = await resolveShopContext(req, res);
-    const offlineSession = await ensureOfflineSession(shop);
-    const client = getGraphqlClient(offlineSession);
+    await ensureOfflineSession(shop);
+
+    const applicationSession = await getApplicationSession(shop);
+    const client = getGraphqlClient(applicationSession);
 
     const raw = String((req.body?.plan ?? req.query?.plan ?? "")).toLowerCase().trim();
     const normalized = raw.replace(/%2b/gi, "+").replace(/[_-]+/g, " ").replace(/\s+/g, " ").trim();
