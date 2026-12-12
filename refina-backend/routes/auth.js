@@ -295,6 +295,7 @@ router.get("/callback", async (req, res) => {
     const { session } = await shopify.auth.callback({
       rawRequest: req,
       rawResponse: res,
+      expiring: true,
     });
 
     // Force-persist offline session.
