@@ -173,6 +173,12 @@ async function fetchProductByNumericId(shop, numericId) {
   try {
     admin = await getWebhookAdminClient(shop);
   } catch (err) {
+    // Preserve the existing skip behaviour only for missing sessions.
+    // Propagate other authentication failures so Shopify can retry.
+    if (err?.code !== "REFINA_NO_OFFLINE_SESSION") {
+      throw err;
+    }
+
     const message = err?.message || String(err);
 
     console.warn("[product-webhook] skipping product fetch; no webhook admin client", {
@@ -184,7 +190,7 @@ async function fetchProductByNumericId(shop, numericId) {
     return { __refinaSkip: true, reason: "missing_admin_client", message };
   }
 
-  if (!admin || typeof admin.query !== "function") {
+  if (!admin || typeof admin.request !== "function") {
     console.warn("[product-webhook] skipping product fetch; invalid webhook admin client", {
       shop,
       numericId,
@@ -199,19 +205,12 @@ async function fetchProductByNumericId(shop, numericId) {
 
   const gid = `gid://shopify/Product/${numericId}`;
 
-  const resp = await admin.query({
-    data: {
-      query: PRODUCT_GQL,
-      variables: { id: gid },
-    },
+  const resp = await admin.request(PRODUCT_GQL, {
+    variables: { id: gid },
   });
 
-  const payload =
-    typeof resp?.body === "function"
-      ? await resp.body()
-      : resp?.body ?? resp;
+  const product = resp?.data?.product || null;
 
-  const product = payload?.data?.product || null;
   return product;
 }
 

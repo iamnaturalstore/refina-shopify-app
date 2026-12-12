@@ -1,6 +1,10 @@
 // refina-backend/utils/shopSession.js
 import shopify from "../shopify.js";
 
+import { createOfflineTokenManager } from "./offlineTokens.js";
+
+const applicationTokens = createOfflineTokenManager(shopify);
+
 export function normalizeShop(input) {
   if (!input) throw new Error("Missing shop");
 
@@ -99,12 +103,37 @@ export async function loadOfflineSession(shopInput) {
   return null;
 }
 
+export async function getApplicationSession(shopInput) {
+  return applicationTokens.getApplicationSession(
+    normalizeShop(shopInput)
+  );
+}
+
+export function invalidateApplicationSession(shopInput) {
+  applicationTokens.invalidateApplicationSession(
+    normalizeShop(shopInput)
+  );
+}
+
 /** Webhook/Admin-automation safe GraphQL client by shop domain. */
 export async function getWebhookAdminClient(shopInput) {
-  const session = await loadOfflineSession(shopInput);
-  if (!session?.accessToken) {
-    throw new Error(`No offline Shopify session available for ${normalizeShop(shopInput)}`);
+  const shop = normalizeShop(shopInput);
+
+  // Preserve existing local installation/session check.
+  const existing = await loadOfflineSession(shop);
+
+  if (!existing?.accessToken) {
+    const error = new Error(
+      `No offline Shopify session available for ${shop}`
+    );
+
+    error.code = "REFINA_NO_OFFLINE_SESSION";
+
+    throw error;
   }
+
+  // Use application-only credentials for the actual API request.
+  const session = await getApplicationSession(shop);
 
   return new shopify.clients.Graphql({ session });
 }
