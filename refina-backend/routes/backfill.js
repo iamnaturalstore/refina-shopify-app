@@ -12,7 +12,10 @@ import shopify from "../shopify.js";
 import { dbAdmin, FieldValue } from "../lib/firestore.js";
 import { toMyshopifyDomain } from "../utils/resolveStore.js";
 import { enrichmentRouter } from "./enrichment.js";
-import { resolveAdminSession } from "../utils/shopSession.js";
+import {
+  resolveAdminSession,
+  getApplicationSession
+} from "../utils/shopSession.js";
 import { nowTs } from "../bff/lib/firestore.js";
 import { Timestamp } from "@google-cloud/firestore";
 
@@ -236,10 +239,12 @@ adminRouter.post("/backfill-products", requireAdmin, async (req, res) => {
 
     // Small helper for Admin GraphQL calls (cursor-paginated)
     async function gqlFetch(query, variables) {
+      // Reuse a valid application-only credential for each page.
+      const applicationSession = await getApplicationSession(shop);
       const r = await fetch(gqlUrl, {
         method: "POST",
         headers: {
-          "X-Shopify-Access-Token": session.accessToken,
+          "X-Shopify-Access-Token": applicationSession.accessToken,
           "Content-Type": "application/json",
           Accept: "application/json",
         },
