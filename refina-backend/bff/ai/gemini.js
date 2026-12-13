@@ -28,6 +28,9 @@ const INDEXER_MODEL = (process.env.REFINA_INDEXER_MODEL || MODEL_PRIMARY).trim()
 const vertex = new VertexAI({
   project: process.env.GCP_PROJECT,
   location: process.env.GCP_LOCATION,
+  ...(process.env.GCP_LOCATION === "global"
+    ? { apiEndpoint: "aiplatform.googleapis.com" }
+    : {}),
 });
 
 // ---- tiny util: ensure resp.response.text() exists (Vertex compatibility) ----
