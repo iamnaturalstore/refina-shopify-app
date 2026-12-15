@@ -263,13 +263,30 @@ router.post("/", rawJson, async (req, res) => {
   }
 
   try {
-    if (topic === "products/create" || topic === "products/update") {
-      const numericId = getNumericIdFromPayload(body);
-      if (!numericId) {
-        return res.status(400).send("Missing product id");
+    // Only maintain catalogues for merchants with an active plan.
+      const isProductTopic =
+        topic === "products/create" ||
+        topic === "products/update" ||
+        topic === "products/delete";
+
+      if (isProductTopic) {
+        const planSnap = await db.collection("plans").doc(shop).get();
+        const planStatus = String(
+          planSnap.data()?.status || ""
+        ).trim().toUpperCase();
+
+        if (planStatus !== "ACTIVE") {
+          return res.status(200).send("OK");
+        }
       }
 
-      const product = await fetchProductByNumericId(shop, numericId);
+      if (topic === "products/create" || topic === "products/update") {
+        const numericId = getNumericIdFromPayload(body);
+        if (!numericId) {
+          return res.status(400).send("Missing product id");
+        }
+
+        const product = await fetchProductByNumericId(shop, numericId);
 
             // Store may be installed/partially onboarded without a usable offline session yet.
       // Do not fail webhook delivery in that state; Shopify will otherwise retry and log 500s.
